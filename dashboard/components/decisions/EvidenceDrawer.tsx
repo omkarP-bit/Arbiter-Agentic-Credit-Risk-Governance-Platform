@@ -12,7 +12,7 @@ import {
   XCircle,
   Clock,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { DecisionBadge } from "./DecisionBadge";
 import type { AuditLogEntry } from "@/lib/mock-data";
 import { getMetricStatus, getStatusColor } from "@/lib/ui-helpers";
@@ -70,20 +70,31 @@ export function EvidenceDrawer({
 }) {
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "json">("overview");
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     if (entry) {
+      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       document.body.style.overflow = "hidden";
       window.addEventListener("keydown", handleKeyDown);
+      requestAnimationFrame(() => drawerRef.current?.focus());
       return () => {
         document.body.style.overflow = "";
         window.removeEventListener("keydown", handleKeyDown);
+        previousFocusRef.current?.focus();
+        previousFocusRef.current = null;
       };
     }
   }, [entry, onClose]);
+
+  useEffect(() => {
+    if (entry) setActiveTab("overview");
+  }, [entry]);
 
   const handleCopy = () => {
     if (entry) {
@@ -96,6 +107,39 @@ export function EvidenceDrawer({
   if (!entry) return null;
 
   const { validation, drift, policy_verdict } = entry.evidence;
+  const tabIds = {
+    overview: `evidence-overview-tab-${entry.id}`,
+    json: `evidence-json-tab-${entry.id}`,
+  };
+  const panelIds = {
+    overview: `evidence-overview-panel-${entry.id}`,
+    json: `evidence-json-panel-${entry.id}`,
+  };
+
+  const handleDrawerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return;
+    const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    );
+    if (!focusable?.length) {
+      event.preventDefault();
+      return;
+    }
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const selectTab = (tab: "overview" | "json", focus = false) => {
+    setActiveTab(tab);
+    if (focus) tabRefs.current[tab === "overview" ? 0 : 1]?.focus();
+  };
 
   return (
     <AnimatePresence>
@@ -113,9 +157,12 @@ export function EvidenceDrawer({
 
           {/* Drawer Panel: 480px wide, blurred backdrop overlay */}
           <motion.div
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="evidence-drawer-title"
+            tabIndex={-1}
+            onKeyDown={handleDrawerKeyDown}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
@@ -190,6 +237,8 @@ export function EvidenceDrawer({
 
             {/* Sub-Header Tabs */}
             <div
+              role="tablist"
+              aria-label="Evidence views"
               className="flex items-center gap-2 px-5 py-2.5 border-b text-xs font-semibold"
               style={{
                 background: "var(--surface-raised)",
@@ -197,7 +246,19 @@ export function EvidenceDrawer({
               }}
             >
               <button
-                onClick={() => setActiveTab("overview")}
+                ref={(element) => { tabRefs.current[0] = element; }}
+                id={tabIds.overview}
+                role="tab"
+                aria-selected={activeTab === "overview"}
+                aria-controls={panelIds.overview}
+                tabIndex={activeTab === "overview" ? 0 : -1}
+                onClick={() => selectTab("overview")}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowRight" || event.key === "ArrowDown") { event.preventDefault(); selectTab("json", true); }
+                  if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); selectTab("json", true); }
+                  if (event.key === "Home") { event.preventDefault(); selectTab("overview", true); }
+                  if (event.key === "End") { event.preventDefault(); selectTab("json", true); }
+                }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-150 cursor-pointer"
                 style={{
                   background: activeTab === "overview" ? "var(--accent)" : "transparent",
@@ -208,7 +269,19 @@ export function EvidenceDrawer({
                 <span>Auditor Overview</span>
               </button>
               <button
-                onClick={() => setActiveTab("json")}
+                ref={(element) => { tabRefs.current[1] = element; }}
+                id={tabIds.json}
+                role="tab"
+                aria-selected={activeTab === "json"}
+                aria-controls={panelIds.json}
+                tabIndex={activeTab === "json" ? 0 : -1}
+                onClick={() => selectTab("json")}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); selectTab("overview", true); }
+                  if (event.key === "ArrowRight" || event.key === "ArrowDown") { event.preventDefault(); selectTab("overview", true); }
+                  if (event.key === "Home") { event.preventDefault(); selectTab("overview", true); }
+                  if (event.key === "End") { event.preventDefault(); selectTab("json", true); }
+                }}
                 className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-all duration-150 cursor-pointer"
                 style={{
                   background: activeTab === "json" ? "var(--accent)" : "transparent",
@@ -221,7 +294,12 @@ export function EvidenceDrawer({
             </div>
 
             {/* Scrollable Body */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-5">
+            <div
+              id={panelIds[activeTab]}
+              role="tabpanel"
+              aria-labelledby={tabIds[activeTab]}
+              className="flex-1 overflow-y-auto p-5 space-y-5"
+            >
               {activeTab === "overview" ? (
                 <>
                   {/* Metadata Row Card */}
