@@ -48,7 +48,6 @@ module = [
     "fairlearn.*",
     "shap.*",
     "mlflow.*",
-    "prefect.*",
     "langgraph.*",
     "langchain_core.*",
     "langchain_groq.*",
@@ -68,6 +67,15 @@ module = [
     "prometheus_client.*",
 ]
 ignore_missing_imports = true
+
+# Prefect is absent from the CI typecheck env (requirements-typecheck.txt), so CI
+# treats it as Any. Locally it is installed with typed @task/@flow decorators whose
+# overloads mypy cannot reconcile — follow_imports=skip keeps local results identical
+# to CI instead of introducing 6 environment-only errors in src/orchestration/flows.py.
+[[tool.mypy.overrides]]
+module = "prefect.*"
+ignore_missing_imports = true
+follow_imports = "skip"
 
 # ── Pytest ──────────────────────────────────────────────────────────────────
 [tool.pytest.ini_options]
