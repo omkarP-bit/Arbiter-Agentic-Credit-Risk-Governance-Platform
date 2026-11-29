@@ -12,7 +12,6 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType>({ theme: "dark", toggle: () => {} });
 
 function readStoredTheme(): Theme {
-  if (typeof window === "undefined") return "dark";
   try {
     const stored = localStorage.getItem("arbiter-theme");
     if (stored === "light" || stored === "dark") return stored;
@@ -23,8 +22,12 @@ function readStoredTheme(): Theme {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  // Lazy initializer reads localStorage once on mount — no setState inside useEffect needed
-  const [theme, setTheme] = useState<Theme>(readStoredTheme);
+  // Keep the server and initial client render deterministic; load preferences after hydration.
+  const [theme, setTheme] = useState<Theme>("dark");
+
+  useEffect(() => {
+    setTheme(readStoredTheme());
+  }, []);
 
   // Sync the data-theme attribute whenever theme changes
   useEffect(() => {
