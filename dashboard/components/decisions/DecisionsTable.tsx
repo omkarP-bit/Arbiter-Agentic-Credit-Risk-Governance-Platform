@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronDown,
@@ -31,6 +31,7 @@ export function DecisionsTable({
   const [filter, setFilter] = useState<string>("all");
   const [page, setPage] = useState(0);
   const [selectedEntry, setSelectedEntry] = useState<AuditLogEntry | null>(null);
+  const closeDrawer = useCallback(() => setSelectedEntry(null), []);
   const [sortDir, setSortDir] = useState<"desc" | "asc">("desc");
 
   // Dynamic counts for segmented control
@@ -125,6 +126,7 @@ export function DecisionsTable({
               background: "var(--surface-overlay)",
               borderColor: "var(--border-color)",
             }}
+            role="group"
             aria-label="Filter decisions by verdict"
           >
             {[
@@ -191,7 +193,10 @@ export function DecisionsTable({
               key={entry.id}
               role="button"
               tabIndex={0}
-              onClick={() => setSelectedEntry(entry)}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setSelectedEntry(entry);
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
@@ -373,6 +378,7 @@ export function DecisionsTable({
                         aria-label="Open evidence drawer"
                         onClick={(e) => {
                           e.stopPropagation();
+                          e.currentTarget.focus();
                           setSelectedEntry(entry);
                         }}
                         className="w-7 h-7 rounded-lg inline-flex items-center justify-center border transition-all duration-150 group-hover:scale-105 group-hover:bg-slate-500/10 focus-visible:ring-2 focus-visible:ring-indigo-500 outline-none"
@@ -434,7 +440,7 @@ export function DecisionsTable({
       )}
 
       {/* ── Evidence Drawer ───────────────────────────────────── */}
-      <EvidenceDrawer entry={selectedEntry} onClose={() => setSelectedEntry(null)} />
+      <EvidenceDrawer entry={selectedEntry} onClose={closeDrawer} />
     </>
   );
 }

@@ -109,7 +109,7 @@ export function Header() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
+              className="fixed inset-0 z-30 bg-black/50 backdrop-blur-xs md:hidden"
             />
             <motion.div
               initial={{ opacity: 0, y: -8 }}

@@ -13,6 +13,7 @@ import {
   Clock,
 } from "lucide-react";
 import { useState, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { DecisionBadge } from "./DecisionBadge";
 import type { AuditLogEntry } from "@/lib/mock-data";
 import { getMetricStatus, getStatusColor } from "@/lib/ui-helpers";
@@ -70,31 +71,32 @@ export function EvidenceDrawer({
 }) {
   const [copied, setCopied] = useState(false);
   const [activeTab, setActiveTab] = useState<"overview" | "json">("overview");
+  const [previousEntry, setPreviousEntry] = useState(entry);
   const drawerRef = useRef<HTMLDivElement>(null);
-  const previousFocusRef = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const isOpen = entry !== null;
+
+  if (entry !== previousEntry) {
+    setPreviousEntry(entry);
+    setActiveTab("overview");
+  }
 
   useEffect(() => {
+    if (!isOpen) return;
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
-    if (entry) {
-      previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      document.body.style.overflow = "hidden";
-      window.addEventListener("keydown", handleKeyDown);
-      requestAnimationFrame(() => drawerRef.current?.focus());
-      return () => {
-        document.body.style.overflow = "";
-        window.removeEventListener("keydown", handleKeyDown);
-        previousFocusRef.current?.focus();
-        previousFocusRef.current = null;
-      };
-    }
-  }, [entry, onClose]);
-
-  useEffect(() => {
-    if (entry) setActiveTab("overview");
-  }, [entry]);
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", handleKeyDown);
+    drawerRef.current?.focus();
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    };
+  }, [isOpen, onClose]);
 
   const handleCopy = () => {
     if (entry) {
@@ -104,7 +106,7 @@ export function EvidenceDrawer({
     }
   };
 
-  if (!entry) return null;
+  if (!entry || typeof document === "undefined") return null;
 
   const { validation, drift, policy_verdict } = entry.evidence;
   const tabIds = {
@@ -118,19 +120,20 @@ export function EvidenceDrawer({
 
   const handleDrawerKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Tab") return;
-    const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-    );
-    if (!focusable?.length) {
+    const focusable = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]'
+    )).filter((element) => element.tabIndex >= 0 && !element.closest("[hidden]"));
+    if (!focusable.length) {
       event.preventDefault();
       return;
     }
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
+    const atDialog = document.activeElement === event.currentTarget;
+    if (event.shiftKey && (atDialog || document.activeElement === first)) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
+    } else if (!event.shiftKey && (atDialog || document.activeElement === last)) {
       event.preventDefault();
       first.focus();
     }
@@ -141,7 +144,8 @@ export function EvidenceDrawer({
     if (focus) tabRefs.current[tab === "overview" ? 0 : 1]?.focus();
   };
 
-  return (
+  // The table card's backdrop filter otherwise contains the fixed modal.
+  return createPortal(
     <AnimatePresence>
       {entry && (
         <>
@@ -255,8 +259,7 @@ export function EvidenceDrawer({
                 tabIndex={activeTab === "overview" ? 0 : -1}
                 onClick={() => selectTab("overview")}
                 onKeyDown={(event) => {
-                  if (event.key === "ArrowRight" || event.key === "ArrowDown") { event.preventDefault(); selectTab("json", true); }
-                  if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); selectTab("json", true); }
+                  if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); selectTab("json", true); }
                   if (event.key === "Home") { event.preventDefault(); selectTab("overview", true); }
                   if (event.key === "End") { event.preventDefault(); selectTab("json", true); }
                 }}
@@ -278,8 +281,7 @@ export function EvidenceDrawer({
                 tabIndex={activeTab === "json" ? 0 : -1}
                 onClick={() => selectTab("json")}
                 onKeyDown={(event) => {
-                  if (event.key === "ArrowLeft" || event.key === "ArrowUp") { event.preventDefault(); selectTab("overview", true); }
-                  if (event.key === "ArrowRight" || event.key === "ArrowDown") { event.preventDefault(); selectTab("overview", true); }
+                  if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); selectTab("overview", true); }
                   if (event.key === "Home") { event.preventDefault(); selectTab("overview", true); }
                   if (event.key === "End") { event.preventDefault(); selectTab("json", true); }
                 }}
@@ -296,12 +298,14 @@ export function EvidenceDrawer({
 
             {/* Scrollable Body */}
             <div
-              id={panelIds[activeTab]}
+              id={panelIds.overview}
               role="tabpanel"
-              aria-labelledby={tabIds[activeTab]}
+              aria-labelledby={tabIds.overview}
+              hidden={activeTab !== "overview"}
+              tabIndex={0}
               className="flex-1 overflow-y-auto p-5 space-y-5"
             >
-              {activeTab === "overview" ? (
+              {activeTab === "overview" && (
                 <>
                   {/* Metadata Row Card */}
                   <div
@@ -645,8 +649,17 @@ export function EvidenceDrawer({
                     </div>
                   </div>
                 </>
-              ) : (
-                /* Raw JSON Viewer */
+              )}
+            </div>
+            <div
+              id={panelIds.json}
+              role="tabpanel"
+              aria-labelledby={tabIds.json}
+              hidden={activeTab !== "json"}
+              tabIndex={0}
+              className="flex-1 overflow-y-auto p-5"
+            >
+              {activeTab === "json" && (
                 <div className="relative">
                   <pre
                     className="text-xs leading-relaxed font-mono p-4 rounded-xl overflow-x-auto border"
@@ -679,6 +692,7 @@ export function EvidenceDrawer({
           </motion.div>
         </>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }
