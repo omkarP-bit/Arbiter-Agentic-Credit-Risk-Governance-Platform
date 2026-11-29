@@ -2,6 +2,7 @@
 # Arbiter CI Pipeline
 #
 # Job graph:  lint → typecheck → test → build (main only)
+#                          └──────→ model-gate (sibling of build; build does NOT wait on it)
 #
 # Dependency strategy:
 #   lint         — ruff only (no project deps needed)
@@ -111,6 +112,27 @@ jobs:
 
       - name: Run tests
         run: pytest tests/ -v --tb=short -W default
+
+  # ─── 3b. Model regression gate (deterministic demo) ────────────────────────
+  model-gate:
+    name: Model gate (regression check)
+    runs-on: ubuntu-latest
+    needs: [test]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements-ci.txt
+
+      - name: Run gate demo (near-identical passes, degraded fails)
+        run: python -m src.model_gate.gate --demo
 
   # ─── 4. Build & Push (main branch only) ───────────────────────────────────
   build:
