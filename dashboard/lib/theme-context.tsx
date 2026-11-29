@@ -26,8 +26,18 @@ function readTheme(): Theme {
 }
 
 function subscribe(callback: () => void) {
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key !== THEME_KEY) return;
+    sessionTheme = null;
+    callback();
+  };
+
   window.addEventListener(THEME_CHANGE, callback);
-  return () => window.removeEventListener(THEME_CHANGE, callback);
+  window.addEventListener("storage", handleStorage);
+  return () => {
+    window.removeEventListener(THEME_CHANGE, callback);
+    window.removeEventListener("storage", handleStorage);
+  };
 }
 
 const serverTheme = (): Theme => "dark";

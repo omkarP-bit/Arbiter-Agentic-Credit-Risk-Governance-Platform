@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Scale, FileText, Box, Activity, Menu, X, ChevronRight, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ModeToggle } from "@/components/ui/ModeToggle";
@@ -18,8 +18,20 @@ const NAV_ITEMS = [
 export function Header() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const firstMenuLinkRef = useRef<HTMLAnchorElement>(null);
+  const wasMobileOpen = useRef(false);
 
   const currentPage = NAV_ITEMS.find((item) => item.href === pathname);
+
+  useEffect(() => {
+    if (mobileOpen) {
+      requestAnimationFrame(() => firstMenuLinkRef.current?.focus());
+    } else if (wasMobileOpen.current) {
+      menuButtonRef.current?.focus();
+    }
+    wasMobileOpen.current = mobileOpen;
+  }, [mobileOpen]);
 
   return (
     <>
@@ -35,6 +47,7 @@ export function Header() {
         {/* Mobile: hamburger + logo */}
         <div className="flex items-center gap-3 md:hidden">
           <button
+            ref={menuButtonRef}
             onClick={() => setMobileOpen(!mobileOpen)}
             className="w-9 h-9 rounded-xl flex items-center justify-center transition-colors duration-150 border cursor-pointer hover:bg-slate-500/10 focus-visible:ring-2 focus-visible:ring-indigo-500"
             style={{
@@ -43,6 +56,7 @@ export function Header() {
               color: "var(--text-secondary)",
             }}
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
           </button>
@@ -125,7 +139,12 @@ export function Header() {
               {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                 const active = pathname === href;
                 return (
-                  <Link key={href} href={href} onClick={() => setMobileOpen(false)}>
+                  <Link
+                    key={href}
+                    ref={href === NAV_ITEMS[0].href ? firstMenuLinkRef : undefined}
+                    href={href}
+                    onClick={() => setMobileOpen(false)}
+                  >
                     <div
                       className="flex items-center justify-between px-4 py-3 rounded-xl text-sm font-medium transition-colors duration-150"
                       style={{
