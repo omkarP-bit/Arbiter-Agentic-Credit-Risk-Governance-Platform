@@ -1,4 +1,4 @@
-app_project: arbiter
+project: arbiter
 registry: registry.db
 provider: local
 
