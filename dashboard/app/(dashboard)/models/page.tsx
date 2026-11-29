@@ -146,7 +146,7 @@ export default function ModelsPage() {
 
               {/* Right: Evenly spaced stats tiles — colored via getMetricStatus */}
               <div
-                className="grid grid-cols-3 gap-3 p-4 rounded-2xl border flex-shrink-0"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl border flex-shrink-0"
                 style={{
                   background: "var(--surface-raised)",
                   borderColor: "var(--border-color)",

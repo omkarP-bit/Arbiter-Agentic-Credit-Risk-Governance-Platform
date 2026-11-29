@@ -115,7 +115,9 @@ export function ModelCard({ model, index }: { model: ModelVersion; index: number
               label: "AUC",
               value: model.metrics.roc_auc,
               metric: "auc" as const,
-              delta: aucDiff !== null ? (aucDiff >= 0 ? `+${(aucDiff * 100).toFixed(1)}%` : `${(aucDiff * 100).toFixed(1)}%`) : null,
+              delta: aucDiff !== null && prevModel
+                ? `${aucDiff >= 0 ? "+" : ""}${((aucDiff / prevModel.metrics.roc_auc) * 100).toFixed(1)}%`
+                : null,
               deltaPositive: aucDiff !== null ? aucDiff >= 0 : true,
             },
             { label: "Gini", value: model.metrics.gini, metric: "gini" as const, delta: null, deltaPositive: true },
