@@ -156,12 +156,20 @@ def retrain_task(
     X_train = train[feature_cols].values
     y_train = train[target].values
 
-    return train_candidate(
+    run_id = train_candidate(
         model_name=model_name,
         X_train=X_train,
         y_train=y_train,
         params={"max_iter": 200, "random_state": 42},
     )
+
+    # Phase 5: data-quality HTML report for this run (lazy import, fail-open —
+    # a reporting failure must never fail training).
+    from src.data.quality_report import generate_quality_report
+
+    generate_quality_report(train, test, run_id=run_id)
+
+    return run_id
 
 
 # ---------------------------------------------------------------------------
