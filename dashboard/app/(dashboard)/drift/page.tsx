@@ -45,10 +45,6 @@ export default function DriftPage() {
             >
               Continuous Surveillance
             </span>
-            <span className="text-[11px] font-mono text-emerald-500 font-semibold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              Monitoring Active
-            </span>
           </div>
           <h1
             className="text-[32px] lg:text-[36px] font-semibold tracking-tight"
