@@ -125,7 +125,6 @@ export function DecisionsTable({
               background: "var(--surface-overlay)",
               borderColor: "var(--border-color)",
             }}
-            role="tablist"
             aria-label="Filter decisions by verdict"
           >
             {[
@@ -138,8 +137,7 @@ export function DecisionsTable({
               return (
                 <button
                   key={key}
-                  role="tab"
-                  aria-selected={active}
+                  aria-pressed={active}
                   onClick={() => {
                     setFilter(key);
                     setPage(0);
@@ -231,7 +229,13 @@ export function DecisionsTable({
 
               <div className="flex items-center justify-between pt-2 border-t text-[11px]" style={{ borderColor: "var(--border-subtle)", color: "var(--text-muted)" }}>
                 <span className="font-mono">
-                  {new Date(entry.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                  {new Date(entry.created_at).toLocaleString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
                 </span>
                 <span className="flex items-center gap-1 text-indigo-400 font-medium">
                   View Bundle <ChevronRight className="w-3.5 h-3.5" />
@@ -294,9 +298,7 @@ export function DecisionsTable({
                 {paged.map((entry, i) => (
                   <motion.tr
                     key={entry.id}
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Inspect evidence for ${entry.model_name} version ${entry.model_version}`}
+                    tabIndex={-1}
                     initial={{ opacity: 0, y: 3 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.02, duration: 0.15 }}
@@ -308,12 +310,9 @@ export function DecisionsTable({
                     onMouseLeave={(e) => {
                       e.currentTarget.style.background = "transparent";
                     }}
-                    onClick={() => setSelectedEntry(entry)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setSelectedEntry(entry);
-                      }
+                    onClick={(event) => {
+                      event.currentTarget.focus();
+                      setSelectedEntry(entry);
                     }}
                   >
                     {/* Fixed Date Column: 140px */}
@@ -321,10 +320,12 @@ export function DecisionsTable({
                       className="whitespace-nowrap text-xs font-mono px-4 py-4 w-[140px] min-w-[140px]"
                       style={{ color: "var(--text-muted)" }}
                     >
-                      {new Date(entry.created_at).toLocaleDateString("en-US", {
+                      {new Date(entry.created_at).toLocaleString("en-US", {
                         month: "short",
                         day: "numeric",
                         year: "numeric",
+                        hour: "numeric",
+                        minute: "2-digit",
                       })}
                     </td>
 
