@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { Scale, FileText, Box, Activity, Menu, X, ChevronRight, ShieldCheck } from "lucide-react";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { ModeToggle } from "@/components/ui/ModeToggle";
 
@@ -21,6 +22,7 @@ export function Header() {
   const currentPage = NAV_ITEMS.find((item) => item.href === pathname);
 
   return (
+    <>
     <header
       className="sticky top-0 z-40 flex items-center justify-between px-6 lg:px-10 h-16 backdrop-blur-md transition-colors duration-150"
       style={{
@@ -94,24 +96,27 @@ export function Header() {
         <ThemeToggle />
       </div>
 
-      {/* Mobile Drawer Overlay */}
-      <AnimatePresence>
-        {mobileOpen && (
-          <>
+    </header>
+
+      {/* Portal prevents the header's backdrop filter from containing the fixed overlay. */}
+      {typeof document !== "undefined" && createPortal(
+        <AnimatePresence>
+          {mobileOpen && (
+            <>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
               onClick={() => setMobileOpen(false)}
-              className="fixed inset-0 top-16 z-40 bg-black/50 backdrop-blur-xs md:hidden"
+              className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs md:hidden"
             />
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.18 }}
-              className="absolute top-16 left-0 right-0 p-4 flex flex-col gap-2 md:hidden z-50 border-b shadow-xl"
+              className="fixed top-16 left-0 right-0 p-4 flex flex-col gap-2 md:hidden z-50 border-b shadow-xl"
               style={{
                 background: "var(--surface)",
                 borderColor: "var(--border-color)",
@@ -138,9 +143,11 @@ export function Header() {
                 );
               })}
             </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-    </header>
+            </>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
+    </>
   );
 }
