@@ -67,4 +67,13 @@ def decision_node(state: ArbiterState) -> ArbiterState:
     from src.monitoring.metrics import record_governance_decision
 
     record_governance_decision("review" if decision == "human_review" else decision)
+
+    # Slack: one-line verdict notification (fail-open, dry-run when unset).
+    from src.monitoring.notifier import notify_governance_decision
+
+    notify_governance_decision(
+        decision="review" if decision == "human_review" else decision,
+        model_id="candidate",
+        rationale=str(state.get("rationale", "n/a")),
+    )
     return state

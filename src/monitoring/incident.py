@@ -10,7 +10,10 @@ from src.deployment.rollback import rollback_to_last_stable
 logger = logging.getLogger(__name__)
 
 # Alert names that should trigger an automatic rollback.
-_ROLLBACK_ALERTS: frozenset[str] = frozenset({"HighErrorRate", "FairnessDrift"})
+# Includes the Phase 3 Arbiter-prefixed Prometheus rule names.
+_ROLLBACK_ALERTS: frozenset[str] = frozenset(
+    {"HighErrorRate", "FairnessDrift", "ArbiterAPIHighErrorRate"}
+)
 
 
 def handle_alert(alert_payload: dict[str, Any]) -> None:

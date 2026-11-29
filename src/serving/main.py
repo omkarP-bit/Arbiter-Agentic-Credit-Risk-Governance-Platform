@@ -9,7 +9,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 
 from src.monitoring.metrics import metrics_response
-from src.serving.routes import explain, health, predict
+from src.serving.routes import alerts, explain, health, predict
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +62,7 @@ app = FastAPI(
 app.include_router(health.router)
 app.include_router(predict.router)
 app.include_router(explain.router)
+app.include_router(alerts.router)
 
 
 @app.get("/metrics")
