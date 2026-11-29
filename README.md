@@ -96,8 +96,49 @@ All three paths feed the **arbitration stage**, where evidence is synthesized an
 - Progressive deployment: staging → shadow → canary (5%→25%→100%) → production champion
 - Automated incident detection and rollback to the last stable champion
 - FastAPI serving layer with `/predict`, `/explain`, `/health`
-- Dockerized, with a GitHub Actions CI/CD pipeline covering lint, tests, and image builds
+- Dockerized, with a GitHub Actions CI/CD pipeline covering lint, typecheck, tests, a model regression gate, and image builds
 - Next.js dashboard (deployed on Vercel) visualizing model cards, fairness trends, drift, and the decision log
+- Data-quality HTML report (Evidently) generated for every training run — lazy-imported, fail-open
+- Slack-style notifications for governance verdicts and alerts (stdlib urllib, fail-open)
+
+## Observability
+
+A four-container stack defined in `docker-compose.monitoring.yml`:
+
+```bash
+docker compose -f docker-compose.monitoring.yml up -d
+```
+
+| Service | Port | What it does |
+|---|---|---|
+| Prometheus | 9090 | Scrapes the API's `/metrics` endpoint and the Pushgateway |
+| Pushgateway | 9091 | Accepts pushed training/CI metrics |
+| Alertmanager | 9093 | Routes alerts → `POST /alerts?token=dev-alert-token` on the API |
+| Grafana | 3002 (admin / arbiter) | Folder **Arbiter** with 3 provisioned dashboards: API Health, Score Distribution, Governance |
+
+**4 alert rules** (`observability/prometheus/alerts.yml`): high API error rate, p95 latency > 0.5 s, model drift score > 0.3, stale production model (guarded against missing timestamps).
+
+**Alert loop:** Prometheus rule fires → Alertmanager → `POST /alerts` (token-checked, always-200, per-hook fail-open) → incident row in the immutable audit log + automatic rollback policy for error-rate incidents + Slack notification.
+
+Metrics exposed by the API (`src/monitoring/metrics.py`): `prediction_requests`, `prediction_errors`, `prediction_latency_seconds`, `prediction_score`, `governance_decisions`, `drift_score`, `feature_drift`, `fairness_dpd`, `promotion_duration_seconds`, `governance_last_promotion_timestamp_seconds`.
+
+## Model Gate (CI)
+
+`src/model_gate/gate.py` — a dependency-light regression gate (numpy/scikit-learn only) that compares a candidate against the champion and **fails the CI pipeline** on:
+
+| Metric | Threshold |
+|---|---|
+| ROC-AUC drop (candidate vs champion) | > 0.01 |
+| Expected Calibration Error | > 0.05 |
+| Demographic parity difference | > 0.10 |
+
+Exit codes: `0` pass · `1` regression (blocks merge) · `2` usage/config error.
+
+Runs as the `model-gate` job in `.github/workflows/ci.yml`. Deterministic CI-parity demo:
+
+```bash
+python -m src.model_gate.gate --demo   # → PASS / REGRESSION, exit 0
+```
 
 ## Tech stack
 
@@ -113,6 +154,8 @@ All three paths feed the **arbitration stage**, where evidence is synthesized an
 | Serving | FastAPI, Docker |
 | Audit store | Supabase (Postgres) |
 | Drift monitoring | Evidently AI |
+| Observability | Prometheus, Pushgateway, Alertmanager, Grafana |
+| CI model gate | ruff, mypy, pytest, ECE/DPD regression gate |
 | Dashboard | Next.js, Vercel |
 
 ## Quickstart
