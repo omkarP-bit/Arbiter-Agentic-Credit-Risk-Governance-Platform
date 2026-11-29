@@ -1,0 +1,82 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Arbiter Observability Stack (MLOps Plan v2, Phase 3)
+#
+#   prometheus     — scrapes the API at :8000/metrics + the pushgateway
+#   pushgateway    — receives metrics pushed from Prefect flows / CLI jobs
+#                    (PUSHGATEWAY_URL=localhost:9091 → src/monitoring/metrics.py)
+#   alertmanager   — routes alerts to the API's /alerts webhook
+#   grafana        — provisioned dashboards (folder "Arbiter"), port 3002
+#                    (3000 = Next.js dashboard, 3001 = occupied by another node process)
+#
+# Usage:
+#   docker compose -f docker-compose.monitoring.yml up -d
+#   Grafana     → http://localhost:3002  (admin / arbiter)
+#   Prometheus  → http://localhost:9090
+#   Pushgateway → http://localhost:9091
+#
+# Prerequisite: the API must be running (uvicorn src.serving.main:app --port 8000)
+# for the arbiter-api scrape target to be UP.
+# ──────────────────────────────────────────────────────────────────────────────
+
+services:
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: arbiter-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - alertmanager
+      - pushgateway
+    restart: unless-stopped
+
+  pushgateway:
+    image: prom/pushgateway:v1.9.0
+    container_name: arbiter-pushgateway
+    ports:
+      - "9091:9091"
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: arbiter-alertmanager
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: arbiter-grafana
+    ports:
+      - "3002:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: arbiter # dev only — change before any real deployment
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  alertmanager_data:

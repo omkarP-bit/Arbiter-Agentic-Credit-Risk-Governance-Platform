@@ -1,0 +1,19 @@
+# Arbiter Alertmanager configuration (MLOps Plan v2, Phase 3)
+# Sends Alertmanager's {"alerts": [...]} webhook payload to the API's POST /alerts
+# route (Phase 4), which logs an incident row and forwards a Slack notification.
+route:
+  receiver: arbiter-webhook
+  group_by: [alertname]
+  group_wait: 10s
+  repeat_interval: 4h
+
+receivers:
+  - name: arbiter-webhook
+    webhook_configs:
+      - url: "http://host.docker.internal:8000/alerts?token=dev-alert-token"
+        send_resolved: true
+
+# A critical alert silences the warning of the same alertname.
+inhibit_rules:
+  - source_matchers: ['severity="critical"']
+    target_matchers: ['severity="warning"']

@@ -1,0 +1,38 @@
+# Arbiter alert rules (MLOps Plan v2, Phase 3)
+# Metric names verified against src/monitoring/metrics.py REGISTRY.
+groups:
+  - name: arbiter
+    rules:
+      # Division guarded with clamp_min so a missing requests counter can't error.
+      - alert: ArbiterAPIHighErrorRate
+        expr: sum(rate(prediction_errors_total[5m])) / clamp_min(sum(rate(prediction_requests_total[5m])), 0.000001) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Arbiter API error rate above 5 percent for 5m"
+
+      - alert: ArbiterAPIHighP95Latency
+        expr: histogram_quantile(0.95, sum(rate(prediction_latency_seconds_bucket[5m])) by (le)) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Arbiter p95 latency above 500ms"
+
+      - alert: ArbiterModelDrift
+        expr: max(drift_score) > 0.3
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model drift score above 0.3"
+
+      # Guarded: only fires when a promotion HAS been recorded (>0) and is older
+      # than 7 days. A never-promoted model (unset gauge) cannot fire this.
+      - alert: ArbiterModelStale
+        expr: max(governance_last_promotion_timestamp_seconds) > 0 and (time() - max(governance_last_promotion_timestamp_seconds)) > 604800
+        labels:
+          severity: warning
+        annotations:
+          summary: "No model promotion in 7 days"
