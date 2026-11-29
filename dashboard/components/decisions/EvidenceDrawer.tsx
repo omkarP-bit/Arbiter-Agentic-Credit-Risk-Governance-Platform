@@ -239,6 +239,7 @@ export function EvidenceDrawer({
             <div
               role="tablist"
               aria-label="Evidence views"
+              aria-orientation="horizontal"
               className="flex items-center gap-2 px-5 py-2.5 border-b text-xs font-semibold"
               style={{
                 background: "var(--surface-raised)",
