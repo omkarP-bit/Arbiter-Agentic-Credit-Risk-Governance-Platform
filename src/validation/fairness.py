@@ -37,6 +37,12 @@ def compute_fairness(
     eod = float(equalized_odds_difference(y_true, y_pred, sensitive_features=sensitive_features))
 
     logger.info("Fairness — dpd=%.4f, eod=%.4f", dpd, eod)
+
+    # Metrics: expose DPD to Prometheus for the governance dashboard/alerts.
+    from src.monitoring.metrics import record_fairness
+
+    record_fairness(dpd)
+
     return {
         "demographic_parity_difference": dpd,
         "equalized_odds_difference": eod,

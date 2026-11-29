@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import logging
+import time
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, HTTPException, Request
 
 from src.features.online_store import get_online_features
+from src.monitoring.metrics import PREDICTION_ERRORS, record_prediction
 from src.serving.schemas import PredictRequest, PredictResponse
 
 if TYPE_CHECKING:
@@ -46,6 +48,7 @@ async def predict(payload: PredictRequest, request: Request) -> PredictResponse:
         features = await get_online_features(payload.applicant_id, FEATURE_REFS)
     except Exception as exc:
         logger.exception("Feature fetch failed for applicant=%s", payload.applicant_id)
+        PREDICTION_ERRORS.inc()
         raise HTTPException(
             status_code=503,
             detail=f"Feature store unavailable: {exc}",
@@ -60,8 +63,10 @@ async def predict(payload: PredictRequest, request: Request) -> PredictResponse:
 
     import numpy as np
 
+    started = time.perf_counter()
     X = np.array([safe_values])
     risk_score = float(model.predict_proba(X)[0][1])
+    record_prediction(latency_s=time.perf_counter() - started, score=risk_score)
 
     logger.info(
         "Predict: applicant=%s risk_score=%.4f",

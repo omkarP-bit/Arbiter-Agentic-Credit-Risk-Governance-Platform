@@ -57,6 +57,13 @@ def detect_drift(reference: pd.DataFrame, current: pd.DataFrame) -> DriftReport:
 
     logger.info("Drift report: dataset_drift=%s, drifted_features=%s", dataset_drift, drifted)
 
+    # Metrics: expose the drift score and per-feature flags to Prometheus.
+    from src.monitoring.metrics import record_drift
+
+    columns = list(reference.columns)
+    score = (len(drifted) / len(columns)) if columns else 0.0
+    record_drift(score, {col: col in drifted for col in columns})
+
     return DriftReport(
         drifted_features=drifted,
         dataset_drift=dataset_drift,

@@ -62,4 +62,9 @@ def decision_node(state: ArbiterState) -> ArbiterState:
     state["decision"] = cast(Literal["promote", "reject", "human_review"], decision)
     state["reasoning_trace"].append(f"Policy verdict '{verdict}' mapped to '{decision}'.")
     logger.info("Decision node: verdict=%s → decision=%s", verdict, decision)
+
+    # Metrics: bucket "human_review" as "review" so the counter stays low-cardinality.
+    from src.monitoring.metrics import record_governance_decision
+
+    record_governance_decision("review" if decision == "human_review" else decision)
     return state

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import subprocess
+import time
 
 from src.training.registry import transition_stage
 
@@ -24,8 +25,14 @@ def promote_to_staging(model_name: str, version: int) -> None:
         version:    Integer model version number.
     """
     logger.info("Promoting %s v%d → Staging …", model_name, version)
+    started = time.monotonic()
     transition_stage(name=model_name, version=version, stage="Staging")
     logger.info("Promotion to Staging complete for %s v%d.", model_name, version)
+
+    # Metrics: verdict-to-deploy duration for the governance dashboard.
+    from src.monitoring.metrics import observe_promotion
+
+    observe_promotion(time.monotonic() - started)
 
 
 def start_canary(model_name: str, version: int) -> None:
