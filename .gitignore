@@ -50,3 +50,8 @@ mlflow-artifacts/
 Thumbs.db
 desktop.ini
 artifacts/
+data/
+
+# Local planning documents (not part of the build)
+/Arbiter MLOps Plan v2 (build-safe edition).pdf
+/PROJECT.pdf

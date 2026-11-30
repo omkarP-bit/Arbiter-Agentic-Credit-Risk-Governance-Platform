@@ -1,17 +1,22 @@
-"""Tests for the Feast feature store layer (Phase 2).
+"""Tests for the feature layer (Phase 2, reworked: no Feast, no Redis).
 
 Covers:
-- src/features/transformations.py — unit tests for each pure function + edge cases
-- src/features/online_store.py — cache-hit test (mocked FeatureStore)
-- src/features/feature_repo.py — import/dry-run validation
+- src/features/transformations.py — pure-function unit tests + edge cases
+- src/features/online_store.py — file-backed snapshot reads, TTL cache, errors
+- src/features/materialize.py — latest-row snapshot writing
+- src/features/feature_repo.py — canonical schema ↔ serving consistency
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pandas as pd
 import pytest
 
+from src.features.feature_repo import ENTITY_KEY, FEATURE_NAMES
+from src.features.materialize import materialize_features
 from src.features.online_store import clear_cache, get_online_features
 from src.features.transformations import (
     compute_credit_utilization,
@@ -88,48 +93,132 @@ class TestComputeLoanToValue:
 
 
 # ============================================================================
-# online_store.py — cache test
+# online_store.py — file-backed snapshot
 # ============================================================================
 
 
-class TestOnlineStoreCache:
+def _write_snapshot(path: Path, rows: list[dict[str, object]]) -> None:
+    pd.DataFrame(rows).to_parquet(path, index=False)
+
+
+class TestOnlineStore:
     @pytest.mark.asyncio
-    async def test_cache_hit_returns_cached_value_without_recalling_feast(
-        self,
+    async def test_returns_requested_features(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        """Second call within TTL should hit cache (call_count == 1)."""
+        path = tmp_path / "snapshot.parquet"
+        _write_snapshot(
+            path,
+            [
+                {"applicant_id": "A001", "debt_to_income": 0.25, "credit_utilization": 0.4},
+                {"applicant_id": "A002", "debt_to_income": 0.5, "credit_utilization": 0.1},
+            ],
+        )
+        monkeypatch.setenv("ONLINE_FEATURES_PATH", str(path))
         clear_cache()
-        mock_store = MagicMock()
-        mock_resp = MagicMock()
-        mock_resp.to_dict.return_value = {"debt_to_income": 0.25}
-        mock_store.get_online_features.return_value = mock_resp
 
-        mock_feat_mod = MagicMock()
-        mock_feat_mod.FeatureStore.return_value = mock_store
+        result = await get_online_features("A001", ["credit_features:debt_to_income"])
 
-        with patch.dict("sys.modules", {"feast": mock_feat_mod}):
+        assert result == {"debt_to_income": 0.25}
+        clear_cache()
+
+    @pytest.mark.asyncio
+    async def test_cache_hit_skips_store_reload(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Second call within TTL should not reload the snapshot."""
+        path = tmp_path / "snapshot.parquet"
+        _write_snapshot(path, [{"applicant_id": "A001", "debt_to_income": 0.25}])
+        monkeypatch.setenv("ONLINE_FEATURES_PATH", str(path))
+        clear_cache()
+        fake_load = MagicMock(return_value={"A001": {"debt_to_income": 0.25}})
+
+        with patch("src.features.online_store._load_store", fake_load):
             r1 = await get_online_features("A001", ["credit_features:debt_to_income"], ttl_s=60)
             r2 = await get_online_features("A001", ["credit_features:debt_to_income"], ttl_s=60)
 
-        assert r1 == {"debt_to_income": 0.25}
-        assert r2 == {"debt_to_income": 0.25}
-        # Feast should have been called only once
-        assert mock_store.get_online_features.call_count == 1
+        assert r1 == r2 == {"debt_to_income": 0.25}
+        assert fake_load.call_count == 1
+        clear_cache()
 
+    @pytest.mark.asyncio
+    async def test_unknown_applicant_raises_keyerror(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        path = tmp_path / "snapshot.parquet"
+        _write_snapshot(path, [{"applicant_id": "A001", "debt_to_income": 0.25}])
+        monkeypatch.setenv("ONLINE_FEATURES_PATH", str(path))
+        clear_cache()
+
+        with pytest.raises(KeyError):
+            await get_online_features("MISSING", ["credit_features:debt_to_income"])
+        clear_cache()
+
+    @pytest.mark.asyncio
+    async def test_missing_snapshot_raises_runtimeerror(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("ONLINE_FEATURES_PATH", str(tmp_path / "nope.parquet"))
+        clear_cache()
+
+        with pytest.raises(RuntimeError):
+            await get_online_features("A001", ["credit_features:debt_to_income"])
         clear_cache()
 
 
 # ============================================================================
-# feature_repo.py — dry-run import
+# materialize.py
 # ============================================================================
 
 
-class TestFeatureRepoImport:
-    def test_import_feature_repo_no_errors(self) -> None:
-        """Importing the module should not raise."""
-        feast = pytest.importorskip("feast")  # noqa: F841 — not installed in CI
+class TestMaterialize:
+    def test_writes_latest_row_per_applicant(self, tmp_path: Path) -> None:
+        df = pd.DataFrame(
+            {
+                "applicant_id": ["A1", "A1", "A2"],
+                "as_of_date": pd.to_datetime(["2024-01-01", "2024-03-01", "2024-02-01"]),
+                **{name: [1.0, 2.0, 3.0] for name in FEATURE_NAMES},
+            }
+        )
+        out = tmp_path / "snapshot.parquet"
 
-        import src.features.feature_repo as fr  # noqa: F401
+        written = materialize_features(df, output_path=out)
 
-        assert fr.applicant.name == "applicant_id"
-        assert fr.credit_features_view.name == "credit_features"
+        assert written == 2
+        snap = pd.read_parquet(out)
+        assert set(snap[ENTITY_KEY]) == {"A1", "A2"}
+        latest = snap.loc[snap[ENTITY_KEY] == "A1"].iloc[0]
+        assert latest["debt_to_income"] == 2.0  # the 2024-03-01 row wins
+
+    def test_missing_feature_column_raises(self, tmp_path: Path) -> None:
+        with pytest.raises(ValueError):
+            materialize_features(
+                pd.DataFrame({"applicant_id": ["A1"]}),
+                output_path=tmp_path / "x.parquet",
+            )
+
+    def test_empty_frame_returns_zero(self) -> None:
+        df = pd.DataFrame(columns=[ENTITY_KEY, *FEATURE_NAMES])
+        assert materialize_features(df) == 0
+
+
+# ============================================================================
+# feature_repo.py — canonical schema
+# ============================================================================
+
+
+class TestFeatureSchema:
+    def test_feature_names_and_order(self) -> None:
+        assert FEATURE_NAMES == [
+            "debt_to_income",
+            "credit_utilization",
+            "num_delinquencies_24mo",
+            "employment_length_years",
+            "loan_to_value",
+        ]
+
+    def test_serving_refs_match_schema(self) -> None:
+        """The serving layer must request exactly the canonical features."""
+        from src.serving.routes.predict import FEATURE_REFS
+
+        assert [ref.split(":", 1)[1] for ref in FEATURE_REFS] == FEATURE_NAMES

@@ -10,50 +10,41 @@ import {
   CartesianGrid,
   Tooltip,
 } from "recharts";
-import { EmptyState } from "@/components/shared/EmptyState";
-import { TrendingUp } from "lucide-react";
-import type { DriftSnapshot } from "@/lib/mock-data";
 
-function CustomTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ value: number }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div
-      className="px-3 py-2 rounded-lg text-xs shadow-lg"
-      style={{
-        background: "var(--surface-raised)",
-        border: "1px solid var(--border-color)",
-      }}
-    >
-      <p className="font-medium mb-1" style={{ color: "var(--text-primary)" }}>
-        {label}
-      </p>
-      <p style={{ color: "var(--color-danger)" }}>
-        {payload[0].value} drifted feature{payload[0].value !== 1 ? "s" : ""}
-      </p>
-    </div>
-  );
-}
+import { EmptyState } from "@/components/shared/EmptyState";
+import { ChartTooltip } from "@/components/ui-v2/ChartTooltip";
+import { TrendingUp } from "lucide-react";
+import type { DriftSnapshot } from "@/lib/types";
 
 export function DriftChart({ snapshots }: { snapshots: DriftSnapshot[] }) {
-  const chartData = useMemo(
-    () =>
-      snapshots.map((s) => ({
-        date: new Date(s.created_at).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        }),
-        drifted: s.num_drifted,
-      })),
-    [snapshots]
-  );
+  const chartData = useMemo(() => {
+    const sorted = [...snapshots].sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+    const dates = sorted.map((s) => new Date(s.created_at));
+    // Several pipeline runs on the same day would otherwise produce
+    // indistinguishable x-axis labels, so fall back to time-of-day.
+    const sameDay = new Set(dates.map((d) => d.toDateString())).size < dates.length;
+    return sorted.map((s, i) => ({
+      date: sameDay
+        ? dates[i].toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false,
+          })
+        : dates[i].toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      fullDate: dates[i].toLocaleString("en-US", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false,
+      }),
+      drifted: s.num_drifted,
+    }));
+  }, [snapshots]);
 
   if (snapshots.length === 0) {
     return (
@@ -65,35 +56,52 @@ export function DriftChart({ snapshots }: { snapshots: DriftSnapshot[] }) {
     );
   }
 
+  const latest = chartData[chartData.length - 1];
+
   return (
-    <ResponsiveContainer width="100%" height={280}>
-      <AreaChart data={chartData} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
-        <defs>
-          <linearGradient id="driftGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
-            <stop offset="95%" stopColor="#ef4444" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-        <XAxis
-          dataKey="date"
-          tick={{ fontSize: 11, fill: "var(--chart-text)" }}
-        />
-        <YAxis
-          tick={{ fontSize: 11, fill: "var(--chart-text)" }}
-          allowDecimals={false}
-        />
-        <Tooltip content={<CustomTooltip />} />
-        <Area
-          type="monotone"
-          dataKey="drifted"
-          stroke="#ef4444"
-          fill="url(#driftGradient)"
-          strokeWidth={2}
-          dot={{ r: 4, fill: "#ef4444", stroke: "var(--surface)", strokeWidth: 2 }}
-          activeDot={{ r: 6 }}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
+    <figure aria-label="Drift chart: number of drifted features per evaluation, oldest to newest.">
+      <p className="sr-only">
+        {`${chartData.length} evaluations. Latest: ${latest.drifted} drifted feature${
+          latest.drifted === 1 ? "" : "s"
+        } on ${latest.fullDate}.`}
+      </p>
+      <ResponsiveContainer width="100%" height={300}>
+        <AreaChart data={chartData} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+          <defs>
+            <linearGradient id="driftGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.24} />
+              <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="4 4" stroke="var(--border)" vertical={false} />
+          <XAxis
+            dataKey="date"
+            tickLine={false}
+            axisLine={false}
+            tick={{ fontSize: 12, fill: "var(--text-muted)" }}
+            dy={6}
+          />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tick={{ fontSize: 12, fill: "var(--text-muted)" }}
+            allowDecimals={false}
+            domain={[0, "dataMax + 1"]}
+          />
+          <Tooltip content={<ChartTooltip suffix=" features" />} cursor={{ stroke: "var(--border)" }} />
+          <Area
+            type="monotone"
+            dataKey="drifted"
+            name="Drifted"
+            stroke="var(--primary)"
+            fill="url(#driftGradient)"
+            strokeWidth={3}
+            dot={false}
+            activeDot={{ r: 5, fill: "var(--primary)", stroke: "var(--surface)", strokeWidth: 2 }}
+            animationDuration={600}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </figure>
   );
 }

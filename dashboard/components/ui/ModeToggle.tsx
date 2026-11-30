@@ -9,29 +9,32 @@ export function ModeToggle() {
 
   return (
     <motion.button
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.95 }}
+      type="button"
+      whileHover={{ scale: 1.03 }}
+      whileTap={{ scale: 0.97 }}
       onClick={toggle}
-      className="relative flex items-center gap-2 px-3 py-2 rounded-xl text-sm font-medium transition-all duration-300"
+      className="flex items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors"
       style={{
-        background: "var(--input-bg)",
+        height: 40,
+        background: "var(--surface)",
         color: "var(--text-secondary)",
-        border: "1px solid var(--border-color)",
+        border: "1px solid var(--border)",
       }}
     >
-      <motion.div
+      <motion.span
         key={mode}
-        initial={{ x: -5, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
+        initial={{ opacity: 0, y: 3 }}
+        animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.15 }}
+        className="flex items-center gap-2"
       >
         {mode === "telemetry" ? (
-          <Activity className="w-4 h-4" style={{ color: "var(--accent)" }} />
+          <Activity className="h-4 w-4" style={{ color: "var(--primary)" }} />
         ) : (
-          <Table2 className="w-4 h-4" style={{ color: "var(--accent)" }} />
+          <Table2 className="h-4 w-4" style={{ color: "var(--primary)" }} />
         )}
-      </motion.div>
-      <span>{mode === "telemetry" ? "Telemetry" : "Auditor"}</span>
+        <span className="hidden sm:inline">{mode === "telemetry" ? "Telemetry" : "Auditor"}</span>
+      </motion.span>
     </motion.button>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { Search, X } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
 
 export function SearchInput({
   value,
@@ -13,9 +12,9 @@ export function SearchInput({
   placeholder?: string;
 }) {
   return (
-    <div className="relative">
+    <div className="relative w-full">
       <Search
-        className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4"
+        className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2"
         style={{ color: "var(--text-muted)" }}
       />
       <input
@@ -23,28 +22,28 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="w-full pl-10 pr-10 py-2.5 rounded-xl text-sm outline-none transition-all duration-200 focus:ring-2"
+        className="w-full rounded-full text-sm outline-none transition-shadow duration-150 focus:ring-2"
         style={{
-          background: "var(--input-bg)",
-          color: "var(--text-primary)",
-          border: "1px solid var(--border-color)",
-          ["--tw-ring-color" as string]: "var(--accent)",
+          height: 48,
+          paddingLeft: 44,
+          paddingRight: value ? 44 : 16,
+          background: "var(--surface-2)",
+          color: "var(--text)",
+          border: "1px solid transparent",
+          ["--tw-ring-color" as string]: "var(--primary)",
         }}
       />
-      <AnimatePresence>
-        {value && (
-          <motion.button
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.8 }}
-            onClick={() => onChange("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 rounded-full flex items-center justify-center hover:scale-125 transition-transform"
-            style={{ color: "var(--text-muted)" }}
-          >
-            <X className="w-3 h-3" />
-          </motion.button>
-        )}
-      </AnimatePresence>
+      {value && (
+        <button
+          type="button"
+          onClick={() => onChange("")}
+          aria-label="Clear search"
+          className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full transition-colors hover:bg-[var(--border)]"
+          style={{ color: "var(--text-muted)" }}
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
     </div>
   );
 }

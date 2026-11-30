@@ -16,13 +16,6 @@ class Settings(BaseSettings):
     # LLM (Groq)
     groq_api_key: str
 
-    # Feature store / Redis online store
-    redis_host: str = "localhost"
-    redis_port: int = 6379
-
-    # Feast
-    feast_repo_path: str = "src/features"
-
     # DVC remote (optional — can be a local path or s3:// uri)
     dvc_remote_url: str = "gs://arbiter-dvc-store"
 
@@ -37,6 +30,9 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
+        # Ignore env keys this build no longer uses (e.g. REDIS_HOST,
+        # FEAST_REPO_PATH from older .env files) instead of failing startup.
+        extra="ignore",
     )
 
 

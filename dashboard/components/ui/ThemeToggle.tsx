@@ -9,25 +9,28 @@ export function ThemeToggle() {
 
   return (
     <motion.button
-      whileHover={{ scale: 1.1 }}
-      whileTap={{ scale: 0.9 }}
+      type="button"
+      whileHover={{ scale: 1.06 }}
+      whileTap={{ scale: 0.94 }}
       onClick={toggle}
-      className="relative w-10 h-10 rounded-xl flex items-center justify-center transition-colors duration-300"
+      className="relative flex items-center justify-center rounded-full transition-colors"
       style={{
-        background: "var(--input-bg)",
+        width: 44,
+        height: 44,
+        background: "var(--surface-2)",
         color: "var(--text-secondary)",
       }}
       aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
     >
-      <motion.div
+      <motion.span
         key={theme}
         initial={{ rotate: -90, opacity: 0 }}
         animate={{ rotate: 0, opacity: 1 }}
         exit={{ rotate: 90, opacity: 0 }}
         transition={{ duration: 0.2 }}
       >
-        {theme === "dark" ? <Moon className="w-5 h-5" /> : <Sun className="w-5 h-5" />}
-      </motion.div>
+        {theme === "dark" ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+      </motion.span>
     </motion.button>
   );
 }

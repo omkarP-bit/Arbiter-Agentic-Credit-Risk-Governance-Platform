@@ -1,20 +1,6 @@
 
 services:
 
-  # ── Redis (Feast online store) ───────────────────────────────────────────────
-  redis:
-    image: redis:7-alpine
-    container_name: arbiter-redis
-    ports:
-      - "6379:6379"
-    volumes:
-      - redis_data:/data
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-
   # ── MLflow tracking server ───────────────────────────────────────────────────
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.19.0
@@ -50,13 +36,9 @@ services:
       - .env
     environment:
       MLFLOW_TRACKING_URI: "http://mlflow:5000"
-      REDIS_HOST: "redis"
     depends_on:
-      redis:
-        condition: service_healthy
       mlflow:
         condition: service_healthy
 
 volumes:
-  redis_data:
   mlflow_data:

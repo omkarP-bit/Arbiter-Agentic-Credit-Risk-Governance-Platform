@@ -33,7 +33,7 @@ FEATURE_REFS: list[str] = [
 async def predict(payload: PredictRequest, request: Request) -> PredictResponse:  # type: ignore[type-arg]
     """Score a single applicant for credit risk.
 
-    1. Fetches the applicant's latest features from the Feast online store.
+    1. Fetches the applicant's latest features from the online feature snapshot.
     2. Runs ``model.predict_proba`` to obtain the default probability.
     3. Returns the risk score in ``[0, 1]``.
 
@@ -56,6 +56,12 @@ async def predict(payload: PredictRequest, request: Request) -> PredictResponse:
 
     # Extract feature values in the same order as FEATURE_REFS.
     model = request.app.state.model
+    if model is None:
+        PREDICTION_ERRORS.inc()
+        raise HTTPException(
+            status_code=503,
+            detail="Production model unavailable — check the MLflow registry.",
+        )
     feature_values = [features.get(ref.split(":")[1]) for ref in FEATURE_REFS]
 
     # Guard against None values — replace with 0.0 as a safe default.

@@ -12,53 +12,34 @@ import {
   Legend,
   ReferenceLine,
 } from "recharts";
-import { EmptyState } from "@/components/shared/EmptyState";
-import { Shield } from "lucide-react";
-import type { DriftSnapshot } from "@/lib/mock-data";
 
-function CustomTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: Array<{ name: string; value: number; color: string }>;
-  label?: string;
-}) {
-  if (!active || !payload?.length) return null;
-  return (
-    <div
-      className="px-3 py-2 rounded-lg text-xs shadow-lg"
-      style={{
-        background: "var(--surface-raised)",
-        border: "1px solid var(--border-color)",
-      }}
-    >
-      <p className="font-medium mb-1" style={{ color: "var(--text-primary)" }}>
-        {label}
-      </p>
-      {payload.map((p) => (
-        <p key={p.name} style={{ color: p.color }}>
-          {p.name}: {p.value.toFixed(4)}
-        </p>
-      ))}
-    </div>
-  );
-}
+import { EmptyState } from "@/components/shared/EmptyState";
+import { ChartTooltip } from "@/components/ui-v2/ChartTooltip";
+import { Shield } from "lucide-react";
+import type { DriftSnapshot } from "@/lib/types";
 
 export function FairnessChart({ snapshots }: { snapshots: DriftSnapshot[] }) {
-  const chartData = useMemo(
-    () =>
-      snapshots.map((s) => ({
-        date: new Date(s.created_at).toLocaleDateString("en-US", {
-          month: "short",
-          day: "numeric",
-        }),
-        DPD: s.demographic_parity_diff,
-        EOD: s.equalized_odds_diff,
-      })),
-    [snapshots]
-  );
+  const chartData = useMemo(() => {
+    const sorted = [...snapshots].sort(
+      (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+    );
+    const dates = sorted.map((s) => new Date(s.created_at));
+    // Several pipeline runs on the same day would otherwise produce
+    // indistinguishable x-axis labels, so fall back to time-of-day.
+    const sameDay = new Set(dates.map((d) => d.toDateString())).size < dates.length;
+    return sorted.map((s, i) => ({
+      date: sameDay
+        ? dates[i].toLocaleTimeString("en-US", {
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+            hour12: false,
+          })
+        : dates[i].toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+      DPD: s.demographic_parity_diff,
+      EOD: s.equalized_odds_diff,
+    }));
+  }, [snapshots]);
 
   if (snapshots.length === 0) {
     return (
@@ -70,34 +51,65 @@ export function FairnessChart({ snapshots }: { snapshots: DriftSnapshot[] }) {
     );
   }
 
+  const maxValue = Math.max(
+    0.1,
+    ...chartData.map((d) => Math.max(d.DPD, d.EOD))
+  );
+  const upper = Math.min(1, Math.ceil((maxValue + 0.02) * 100) / 100);
+
   return (
-    <ResponsiveContainer width="100%" height={280}>
-      <BarChart data={chartData} margin={{ top: 5, right: 10, left: -10, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-        <XAxis
-          dataKey="date"
-          tick={{ fontSize: 11, fill: "var(--chart-text)" }}
-        />
-        <YAxis
-          tick={{ fontSize: 11, fill: "var(--chart-text)" }}
-          domain={[0, 0.15]}
-        />
-        <Tooltip content={<CustomTooltip />} />
-        <Legend wrapperStyle={{ fontSize: 11 }} />
-        <ReferenceLine
-          y={0.1}
-          stroke="#ef4444"
-          strokeDasharray="3 3"
-          label={{
-            value: "Threshold",
-            position: "right",
-            fontSize: 10,
-            fill: "#ef4444",
-          }}
-        />
-        <Bar dataKey="DPD" fill="#6366f1" radius={[4, 4, 0, 0]} />
-        <Bar dataKey="EOD" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-      </BarChart>
-    </ResponsiveContainer>
+    <figure aria-label="Fairness chart: demographic parity and equalized odds differences per evaluation, against a 0.10 threshold.">
+      <p className="sr-only">
+        {`${chartData.length} evaluations. Latest demographic parity difference ${chartData[
+          chartData.length - 1
+        ].DPD.toFixed(4)}, equalized odds difference ${chartData[chartData.length - 1].EOD.toFixed(4)}.`}
+      </p>
+      <ResponsiveContainer width="100%" height={300}>
+        <BarChart
+          data={chartData}
+          margin={{ top: 28, right: 24, left: -16, bottom: 0 }}
+          barGap={6}
+        >
+          <CartesianGrid strokeDasharray="4 4" stroke="var(--border)" vertical={false} />
+          <XAxis
+            dataKey="date"
+            tickLine={false}
+            axisLine={false}
+            tick={{ fontSize: 12, fill: "var(--text-muted)" }}
+            dy={6}
+          />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tick={{ fontSize: 12, fill: "var(--text-muted)" }}
+            domain={[0, upper]}
+          />
+          <Tooltip
+            content={<ChartTooltip formatter={(v) => v.toFixed(4)} />}
+            cursor={{ fill: "var(--surface-2)" }}
+          />
+          <Legend
+            verticalAlign="top"
+            align="right"
+            iconType="circle"
+            iconSize={8}
+            wrapperStyle={{ fontSize: 12, color: "var(--text-muted)", paddingBottom: 8 }}
+          />
+          <ReferenceLine
+            y={0.1}
+            stroke="var(--danger)"
+            strokeDasharray="4 4"
+            label={{
+              value: "Threshold 0.10",
+              position: "insideTopRight",
+              fontSize: 10,
+              fill: "var(--danger)",
+            }}
+          />
+          <Bar dataKey="DPD" name="DPD" fill="var(--primary)" radius={[8, 8, 0, 0]} barSize={14} />
+          <Bar dataKey="EOD" name="EOD" fill="var(--amber)" radius={[8, 8, 0, 0]} barSize={14} />
+        </BarChart>
+      </ResponsiveContainer>
+    </figure>
   );
 }

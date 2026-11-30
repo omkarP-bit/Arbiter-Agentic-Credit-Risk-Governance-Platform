@@ -2,12 +2,10 @@
 # requirements-ci.txt  —  install for the pytest CI job
 #
 # Intentionally EXCLUDES:
-#   - feast   (all calls are mocked via patch.dict(sys.modules, {"feast": ...}))
 #   - dvc     (subprocess.run("dvc add ...") is mocked in snapshot tests)
-#   - redis   (imported lazily inside feast; never called directly in tests)
 #
-# feast + dvc together pull in conflicting versions of boto3/botocore/fsspec
-# that pip cannot resolve on a clean Ubuntu runner.
+# dvc pulls in boto3/botocore/fsspec versions that pip cannot resolve together
+# with the rest of the stack on a clean Ubuntu runner.
 # ──────────────────────────────────────────────────────────────────────────────
 
 # ── Core API & validation ────────────────────────────────────────────────────

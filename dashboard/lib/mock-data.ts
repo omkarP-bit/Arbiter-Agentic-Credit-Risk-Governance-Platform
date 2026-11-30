@@ -1,5 +1,8 @@
-// ─── Mock Data for Phase 13 Dashboard ────────────────────────────────────────
-// All data is realistic and matches the Arbiter governance pipeline output.
+// ─── Test fixtures for the dashboard component tests ─────────────────────────
+// The running application never imports this module: every page reads live data
+// from /api/decisions, /api/models and /api/drift (MLflow, the governance audit
+// log and drift history). These arrays exist only so the presentational
+// component tests have stable inputs.
 
 export interface AuditLogEntry {
   id: string;

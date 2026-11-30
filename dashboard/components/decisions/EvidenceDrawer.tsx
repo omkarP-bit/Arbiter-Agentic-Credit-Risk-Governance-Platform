@@ -1,9 +1,9 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Copy, Check } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
 import { useState } from "react";
-import type { AuditLogEntry } from "@/lib/mock-data";
+import type { AuditLogEntry } from "@/lib/types";
 
 function JsonValue({ value }: { value: unknown }) {
   if (typeof value === "boolean") {
@@ -79,56 +79,61 @@ export function EvidenceDrawer({
             exit={{ opacity: 0 }}
             onClick={onClose}
             className="fixed inset-0 z-50"
-            style={{ background: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)" }}
+            style={{ background: "rgba(15, 23, 42, 0.4)", backdropFilter: "blur(4px)" }}
           />
           <motion.div
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ type: "spring", damping: 25, stiffness: 200 }}
-            className="fixed right-0 top-0 bottom-0 z-50 w-full max-w-lg overflow-y-auto"
+            transition={{ type: "spring", damping: 28, stiffness: 260 }}
+            className="fixed bottom-0 right-0 top-0 z-50 w-full max-w-lg overflow-y-auto"
             style={{
               background: "var(--surface)",
-              borderLeft: "1px solid var(--border-color)",
+              borderLeft: "1px solid var(--border)",
+              borderTopLeftRadius: 24,
+              borderBottomLeftRadius: 24,
             }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Evidence bundle"
           >
-            <div className="sticky top-0 flex items-center justify-between p-4 border-b" style={{ borderColor: "var(--border-color)" }}>
-              <div>
-                <h3 className="font-semibold" style={{ color: "var(--text-primary)" }}>
+            <div
+              className="sticky top-0 z-10 flex items-center justify-between gap-3 px-5 py-4"
+              style={{ background: "var(--surface)", borderBottom: "1px solid var(--border)" }}
+            >
+              <div className="min-w-0">
+                <h3 className="truncate font-semibold" style={{ color: "var(--text)" }}>
                   Evidence Bundle
                 </h3>
-                <p className="text-xs mt-0.5" style={{ color: "var(--text-muted)" }}>
+                <p className="mt-0.5 truncate text-xs" style={{ color: "var(--text-muted)" }}>
                   {entry.model_name} v{entry.model_version}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                <button
+                  type="button"
                   onClick={handleCopy}
-                  className="p-2 rounded-lg transition-colors"
-                  style={{ background: "var(--input-bg)", color: "var(--text-secondary)" }}
+                  aria-label="Copy evidence JSON"
+                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors"
+                  style={{ background: "var(--surface-2)", color: "var(--text-secondary)" }}
                 >
-                  {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-                </motion.button>
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
+                  {copied ? <Check className="h-4 w-4" style={{ color: "var(--success)" }} /> : <Copy className="h-4 w-4" />}
+                </button>
+                <button
+                  type="button"
                   onClick={onClose}
-                  className="p-2 rounded-lg transition-colors"
-                  style={{ background: "var(--input-bg)", color: "var(--text-secondary)" }}
+                  aria-label="Close evidence bundle"
+                  className="flex h-10 w-10 items-center justify-center rounded-full transition-colors"
+                  style={{ background: "var(--surface-2)", color: "var(--text-secondary)" }}
                 >
-                  <X className="w-4 h-4" />
-                </motion.button>
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             </div>
-            <div className="p-4">
+            <div className="p-5">
               <pre
-                className="text-xs leading-relaxed font-mono whitespace-pre-wrap break-words p-4 rounded-xl overflow-x-auto"
-                style={{
-                  background: "var(--input-bg)",
-                  color: "var(--text-primary)",
-                }}
+                className="overflow-x-auto whitespace-pre-wrap break-words rounded-2xl p-4 font-mono text-xs leading-relaxed"
+                style={{ background: "var(--surface-2)", color: "var(--text)" }}
               >
                 <JsonValue value={entry.evidence} />
               </pre>

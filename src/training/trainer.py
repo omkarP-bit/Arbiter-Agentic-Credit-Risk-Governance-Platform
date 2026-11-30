@@ -60,6 +60,7 @@ def train_candidate(
     logger.info("Training candidate model=%s with params=%s", model_name, params)
 
     with mlflow.start_run(run_name=f"candidate_{model_name}") as run:
+        mlflow.set_tag("model_family", model_name)
         model = _get_model_class(model_name, params)
         model.fit(X_train, y_train)
 

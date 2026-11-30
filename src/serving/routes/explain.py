@@ -27,8 +27,8 @@ FEATURE_REFS: list[str] = [
 async def explain(payload: PredictRequest, request: Request) -> ExplainResponse:  # type: ignore[type-arg]
     """Return per-feature SHAP values for the given applicant.
 
-    Uses the cached ``TreeExplainer`` stored in ``app.state.explainer``
-    at startup time.
+    Uses the SHAP explainer cached in ``app.state.explainer`` at startup time
+    (TreeExplainer for ensembles, LinearExplainer for linear models).
     """
     try:
         features = await get_online_features(payload.applicant_id, FEATURE_REFS)
@@ -44,6 +44,11 @@ async def explain(payload: PredictRequest, request: Request) -> ExplainResponse:
 
     X = np.array([safe_values])
     explainer = request.app.state.explainer
+    if explainer is None:
+        raise HTTPException(
+            status_code=503,
+            detail="SHAP explainer unavailable (model or explainer failed to load).",
+        )
     raw_shap = explainer.shap_values(X)
 
     # SHAP may return a 1-D array (single sample) or 2-D (n_samples, n_features).

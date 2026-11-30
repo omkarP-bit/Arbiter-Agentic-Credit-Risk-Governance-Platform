@@ -4,6 +4,12 @@
 
 This document is the engineering blueprint behind `README.md`. It exists so that (a) the system can actually be rebuilt by a contributor, and (b) every file in the repo maps to a function signature and a runnable snippet you can reproduce on a whiteboard.
 
+> **Implementation note (current build):** the feature store is a Parquet online
+> snapshot (`data/features/online_features.parquet`, loaded and cached in-process)
+> instead of Feast/Redis, and the model registry/serving path uses MLflow only.
+> Where this document still describes Feast/Redis, treat it as the original design
+> rationale; the running code is the source of truth.
+
 ---
 
 ## 1. Executive Architecture Overview

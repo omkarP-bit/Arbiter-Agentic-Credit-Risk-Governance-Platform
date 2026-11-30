@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 from typing import Literal, cast
 
 from langchain_groq import ChatGroq  # noqa: F401
@@ -37,7 +38,10 @@ def reasoning_node(state: ArbiterState) -> ArbiterState:
     """
     prompt = format_rationale_prompt(state["evidence"])
 
-    llm = ChatGroq(model="llama-3.1-8b-instant", temperature=0)
+    llm = ChatGroq(
+        model=os.environ.get("GROQ_MODEL", "openai/gpt-oss-20b"),
+        temperature=0,
+    )
     response = llm.invoke(prompt)
 
     state["rationale"] = cast(str, response.content)

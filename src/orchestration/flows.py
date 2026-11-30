@@ -27,6 +27,21 @@ DEFAULT_TARGET = "default"
 DEFAULT_CUTOFF = datetime(2024, 6, 1)
 
 
+def _tracking_uri() -> str | None:
+    """Return the configured MLflow tracking URI, or ``None`` to keep MLflow's default.
+
+    Settings require secrets (Supabase/Groq) that CI does not provide, so a
+    missing configuration must not break the pipeline — MLflow then falls back
+    to its own ``MLFLOW_TRACKING_URI`` env var / local store.
+    """
+    try:
+        from src.config import get_settings
+
+        return get_settings().mlflow_tracking_uri
+    except Exception:  # pragma: no cover - exercised only when config is absent
+        return None
+
+
 # ---------------------------------------------------------------------------
 # Task: Ingest
 # ---------------------------------------------------------------------------
@@ -161,6 +176,7 @@ def retrain_task(
         X_train=X_train,
         y_train=y_train,
         params={"max_iter": 200, "random_state": 42},
+        tracking_uri=_tracking_uri(),
     )
 
     # Phase 5: data-quality HTML report for this run (lazy import, fail-open —
@@ -168,6 +184,14 @@ def retrain_task(
     from src.data.quality_report import generate_quality_report
 
     generate_quality_report(train, test, run_id=run_id)
+
+    # Refresh the serving feature snapshot for all applicants (fail-open).
+    try:
+        from src.features.materialize import materialize_features
+
+        materialize_features(pd.concat([train, test], ignore_index=True))
+    except Exception:
+        logger.warning("online feature materialisation failed (fail-open)", exc_info=True)
 
     return run_id
 

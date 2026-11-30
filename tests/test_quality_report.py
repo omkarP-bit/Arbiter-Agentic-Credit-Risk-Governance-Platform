@@ -137,6 +137,7 @@ class TestRetrainTaskWiring:
             ),
             patch("src.training.trainer.train_candidate", return_value="run_42"),
             patch("src.data.quality_report.generate_quality_report") as mock_report,
+            patch("src.features.materialize.materialize_features") as mock_mat,
         ):
             # .fn runs the underlying function directly — no Prefect API needed.
             run_id = flows.retrain_task.fn(
@@ -147,6 +148,7 @@ class TestRetrainTaskWiring:
 
         assert run_id == "run_42"
         mock_report.assert_called_once()
+        mock_mat.assert_called_once()
         positional = mock_report.call_args.args
         kwargs = mock_report.call_args.kwargs
         assert positional[0] is train

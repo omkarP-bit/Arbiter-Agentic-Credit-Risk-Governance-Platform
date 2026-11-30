@@ -1,16 +1,35 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useMemo, useState } from "react";
+
 import { ModelCard } from "./ModelCard";
 import { EmptyState } from "@/components/shared/EmptyState";
-import { Search, X } from "lucide-react";
-import type { ModelVersion } from "@/lib/mock-data";
+import { SearchInput } from "@/components/ui/SearchInput";
+import { PillButton } from "@/components/ui-v2/PillButton";
+import { SegmentedTabs } from "@/components/ui-v2/SegmentedTabs";
+import type { ModelVersion } from "@/lib/types";
 
 const STAGE_FILTERS = ["all", "Production", "Staging", "Archived"] as const;
 
 export function ModelGrid({ models }: { models: ModelVersion[] }) {
   const [search, setSearch] = useState("");
   const [stageFilter, setStageFilter] = useState<string>("all");
+
+  const counts = useMemo(
+    () => ({
+      all: models.length,
+      Production: models.filter((m) => m.stage === "Production").length,
+      Staging: models.filter((m) => m.stage === "Staging").length,
+      Archived: models.filter((m) => m.stage === "Archived").length,
+    }),
+    [models]
+  );
+
+  const tabs = STAGE_FILTERS.map((key) => ({
+    key,
+    label: key === "all" ? "All" : key,
+    count: counts[key],
+  }));
 
   const filtered = useMemo(() => {
     let result = models;
@@ -38,73 +57,47 @@ export function ModelGrid({ models }: { models: ModelVersion[] }) {
 
   return (
     <div className="space-y-5">
-      {/* Toolbar: Search + Filters */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-        {/* Search */}
-        <div className="relative flex-1 max-w-sm">
-          <Search
-            className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4"
-            style={{ color: "var(--text-muted)" }}
-          />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search models..."
-            className="w-full pl-11 pr-10 py-2.5 rounded-lg text-sm outline-none transition-all duration-200"
-            style={{
-              background: "var(--input-bg)",
-              color: "var(--text-primary)",
-              border: "1px solid var(--border-color)",
-            }}
-          />
-          {search && (
-            <button
-              onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 rounded-full flex items-center justify-center hover:opacity-70 transition-opacity"
-              style={{ color: "var(--text-muted)" }}
-            >
-              <X className="w-3 h-3" />
-            </button>
-          )}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="w-full max-w-sm">
+          <SearchInput value={search} onChange={setSearch} placeholder="Search models..." />
         </div>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <SegmentedTabs
+            tabs={tabs}
+            value={stageFilter}
+            onChange={setStageFilter}
+            ariaLabel="Filter models by stage"
+          />
+          <span className="pb-2 text-xs sm:ml-2" style={{ color: "var(--text-muted)" }}>
+            {filtered.length} model{filtered.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+      </div>
 
-        {/* Separator */}
-        <div className="hidden sm:block w-px h-6" style={{ background: "var(--border-color)" }} />
-
-        {/* Filter pills */}
-        <div className="flex items-center gap-2">
-          {STAGE_FILTERS.map((f) => {
-            const active = stageFilter === f;
-            return (
-              <button
-                key={f}
-                onClick={() => setStageFilter(f)}
-                className="px-3 py-1.5 rounded-md text-xs font-medium transition-all duration-150"
-                style={{
-                  background: active ? "var(--accent)" : "rgba(255,255,255,0.06)",
-                  color: active ? "white" : "var(--text-muted)",
-                  border: active ? "none" : "1px solid rgba(255,255,255,0.1)",
+      {filtered.length === 0 ? (
+        <div className="card-v2">
+          <EmptyState
+            title="No matching models"
+            description="Try a different search term or clear the stage filter."
+            action={
+              <PillButton
+                onClick={() => {
+                  setSearch("");
+                  setStageFilter("all");
                 }}
               >
-                {f === "all" ? "All" : f}
-              </button>
-            );
-          })}
+                Clear filters
+              </PillButton>
+            }
+          />
         </div>
-
-        {/* Count */}
-        <span className="text-xs sm:ml-auto" style={{ color: "var(--text-muted)" }}>
-          {filtered.length} model{filtered.length !== 1 ? "s" : ""}
-        </span>
-      </div>
-
-      {/* Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {filtered.map((model, i) => (
-          <ModelCard key={`${model.name}-${model.version}`} model={model} index={i} />
-        ))}
-      </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+          {filtered.map((model, i) => (
+            <ModelCard key={`${model.name}-${model.version}`} model={model} index={i} />
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -17,16 +17,22 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """Load the production model and SHAP explainer on startup; clean up on shutdown."""
-    import mlflow
+    import mlflow.sklearn
 
     from src.config import get_settings
     from src.serving.explainer import build_explainer
 
     settings = get_settings()
 
+    # Point the MLflow client at the tracking server before resolving the
+    # ``models:/…`` URI — otherwise it silently falls back to ./mlruns.
+    mlflow.set_tracking_uri(settings.mlflow_tracking_uri)
+
     logger.info("Loading production model from %s …", settings.production_model_uri)
     try:
-        model = mlflow.pyfunc.load_model(settings.production_model_uri)
+        # sklearn flavor keeps predict_proba() and is what the SHAP explainer
+        # expects (the generic pyfunc wrapper exposes predict() only).
+        model = mlflow.sklearn.load_model(settings.production_model_uri)
         app.state.model = model
         logger.info("Production model loaded successfully.")
     except Exception:

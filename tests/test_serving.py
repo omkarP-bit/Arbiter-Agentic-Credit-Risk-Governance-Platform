@@ -5,7 +5,7 @@ Covers:
 - POST /predict → valid risk_score in [0,1] with mocked model & features
 - POST /explain → SHAP values list of correct length
 - Malformed request → 422 validation error
-- No test makes a real network call to MLflow/Feast/Redis
+- No test makes a real network call to MLflow or the feature store
 """
 
 from __future__ import annotations
