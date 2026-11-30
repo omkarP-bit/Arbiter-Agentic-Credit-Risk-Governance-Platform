@@ -1,0 +1,5 @@
+# Shell scripts must keep LF line endings inside the Linux image, otherwise the
+# entrypoint fails with "cannot execute: required file not found".
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+entrypoint.sh text eol=lf
