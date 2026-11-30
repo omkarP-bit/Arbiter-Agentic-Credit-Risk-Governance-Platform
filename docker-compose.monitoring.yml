@@ -18,6 +18,8 @@
 # for the arbiter-api scrape target to be UP.
 # ──────────────────────────────────────────────────────────────────────────────
 
+name: arbiter-monitoring
+
 services:
   prometheus:
     image: prom/prometheus:v2.54.1

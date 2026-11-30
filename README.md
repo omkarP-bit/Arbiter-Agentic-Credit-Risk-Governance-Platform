@@ -192,6 +192,12 @@ docker compose down         # stop
 docker compose down -v      # stop and wipe trained models/audit history
 ```
 
+Optional monitoring (separate stack, scrapes the container's published `:8000`):
+
+```bash
+docker compose -f docker-compose.monitoring.yml up -d   # Prometheus :9090, Grafana :3002, Pushgateway :9091
+```
+
 ### Local development (Python + Node on the host)
 
 ```bash
