@@ -148,7 +148,10 @@ arbiter-credit-governance/
 ├── README.md
 ├── requirements.txt
 ├── pyproject.toml
-├── docker-compose.yml
+├── docker-compose.yml          # all-in-one: MLflow + API + dashboard
+├── docker-compose.dev.yml      # MLflow only, for host-side development
+├── docker-compose.monitoring.yml
+├── Dockerfile                  # all-in-one image
 ├── Dockerfile.api
 ├── Dockerfile.worker
 ├── .env.example

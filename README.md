@@ -162,13 +162,43 @@ python -m src.model_gate.gate --demo   # → PASS / REGRESSION, exit 0
 
 ## Quickstart
 
+### One container (recommended)
+
+Requires Docker Desktop only — Python, Node and MLflow are all inside the image.
+
 ```bash
 git clone https://github.com/<your-username>/arbiter-credit-governance.git
 cd arbiter-credit-governance
+cp .env.example .env          # optional: add GROQ/SUPABASE keys, placeholders work
+docker compose up --build
+```
+
+Open:
+
+| Service | URL |
+|---|---|
+| Dashboard | <http://localhost:3000> |
+| MLflow UI + registry | <http://localhost:5000> |
+| API docs | <http://localhost:8000/docs> |
+
+On the first start the container trains `credit_champion`, registers it in
+MLflow, writes the online features + audit/drift history, and then serves the
+API and dashboard. State survives restarts in the `arbiter_data` and
+`arbiter_mlflow` volumes.
+
+```bash
+docker compose logs -f      # follow logs
+docker compose down         # stop
+docker compose down -v      # stop and wipe trained models/audit history
+```
+
+### Local development (Python + Node on the host)
+
+```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # fill in GROQ_API_KEY, SUPABASE_URL, SUPABASE_KEY
-docker compose up -d mlflow            # tracking server + model registry
+docker compose -f docker-compose.dev.yml up -d mlflow   # MLflow only
 
 python scripts/bootstrap_local.py      # dataset → train → register → materialise features
 python scripts/run_pipeline.py         # evaluate champion → audit log + drift history

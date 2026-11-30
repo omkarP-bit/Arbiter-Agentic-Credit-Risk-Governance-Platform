@@ -1,0 +1,36 @@
+# Local development helper: run only MLflow in Docker, with the API and
+# dashboard on the host.
+#
+#   docker compose -f docker-compose.dev.yml up -d mlflow
+#
+# Then, from the repo root:
+#   .venv\Scripts\uvicorn.exe src.serving.main:app --port 8000
+#   cd dashboard && npm run dev
+#
+# The all-in-one deployment lives in docker-compose.yml.
+
+name: arbiter-dev
+
+services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.19.0
+    container_name: arbiter-mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    command: >
+      mlflow server
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --default-artifact-root /mlflow/artifacts
+      --host 0.0.0.0
+      --port 5000
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  mlflow_data:

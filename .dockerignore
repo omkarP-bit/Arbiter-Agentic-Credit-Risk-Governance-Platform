@@ -1,0 +1,48 @@
+# Version control / local tooling
+.git
+.github
+.gitignore
+.vscode
+.idea
+
+# Python local environment and caches
+.venv
+venv
+ENV
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Local runtime data and MLflow state
+data
+mlruns
+mlflow.db
+mlflow-artifacts
+artifacts
+quarantine
+
+# Dashboard build output and dependencies (rebuilt inside the image)
+dashboard/node_modules
+dashboard/.next
+dashboard/coverage
+dashboard/tsconfig.tsbuildinfo
+
+# Not needed at runtime
+tests
+k8s
+observability
+*.pdf
+*.exe
+docker-compose*.yml
+Dockerfile*
+.dockerignore
+
+# Secrets — passed as environment variables at runtime instead
+.env
+.env.*
+!.env.example
