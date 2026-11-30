@@ -2,7 +2,7 @@
 
 import { motion, AnimatePresence } from "framer-motion";
 import { Check, Copy, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AuditLogEntry } from "@/lib/types";
 
 function JsonValue({ value }: { value: unknown }) {
@@ -60,6 +60,47 @@ export function EvidenceDrawer({
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  // Dialog behaviour: Escape closes, Tab stays inside, the page behind does
+  // not scroll, and focus returns to the row that opened the drawer.
+  useEffect(() => {
+    if (!entry) return;
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+      const focusable = panelRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.body.style.overflow = "";
+      previous?.focus();
+    };
+  }, [entry]);
 
   const handleCopy = () => {
     if (entry) {
@@ -82,6 +123,7 @@ export function EvidenceDrawer({
             style={{ background: "rgba(15, 23, 42, 0.4)", backdropFilter: "blur(4px)" }}
           />
           <motion.div
+            ref={panelRef}
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
@@ -120,6 +162,7 @@ export function EvidenceDrawer({
                   {copied ? <Check className="h-4 w-4" style={{ color: "var(--success)" }} /> : <Copy className="h-4 w-4" />}
                 </button>
                 <button
+                  ref={closeRef}
                   type="button"
                   onClick={onClose}
                   aria-label="Close evidence bundle"

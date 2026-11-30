@@ -113,11 +113,13 @@ function PipelineStatus() {
 export function Sidebar() {
   const { open, setOpen } = useMobileNav();
   const panelRef = useRef<HTMLDivElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
   // ESC closes; Tab is trapped inside the drawer while it is open.
   useEffect(() => {
     if (!open) return;
 
+    restoreFocusRef.current = document.activeElement as HTMLElement | null;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
@@ -147,6 +149,7 @@ export function Sidebar() {
     return () => {
       document.removeEventListener("keydown", onKeyDown);
       document.body.style.overflow = "";
+      restoreFocusRef.current?.focus();
     };
   }, [open, setOpen]);
 
