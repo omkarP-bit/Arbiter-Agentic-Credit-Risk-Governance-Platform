@@ -1,8 +1,10 @@
 # ──────────────────────────────────────────────────────────────────────────────
 # Arbiter CI Pipeline
 #
-# Job graph:  lint → typecheck → test → build (main only)
-#                          └──────→ model-gate (sibling of build; build does NOT wait on it)
+# Job graph:
+#   lint → typecheck → test → build (main only)
+#                        └──→ model-gate   (sibling of build; build does NOT wait on it)
+#   compliance ───────────────→ build      (runs in parallel with lint; gates build)
 #
 # Dependency strategy:
 #   lint         — ruff only (no project deps needed)
@@ -10,10 +12,13 @@
 #                  covers everything else)
 #   test         — requirements-ci.txt (full test deps minus feast/dvc/redis which
 #                  are mocked; avoids boto3/fsspec conflict from feast+dvc together)
+#   compliance   — ace-compliance only (scans ./k8s and ./terraform)
 #   build        — no Python deps (Docker build only)
 #
 # Required GitHub Actions secrets:
 #   GITHUB_TOKEN — built-in; used to push images to ghcr.io (packages: write).
+#   ACE_URL      — ACE server URL used by the compliance scan.
+#   ACE_API_KEY  — ACE API key used by the compliance scan.
 # ──────────────────────────────────────────────────────────────────────────────
 
 name: CI
@@ -62,6 +67,36 @@ jobs:
 
       - name: Ruff — format check
         run: ruff format --check src/ tests/
+
+  # ─── 1b. Compliance scan (ACE) ─────────────────────────────────────────────
+  # Independent of the Python code, so it runs in parallel with lint.
+  # Skipped on PRs from forks, where repository secrets are not available.
+  compliance:
+    name: Compliance gate (ACE)
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install ACE
+        run: pip install ace-compliance
+
+      - name: Run compliance scan
+        run: |
+          ace scan ./k8s ./terraform \
+            --output json \
+            --fail-on HIGH
+        env:
+          ACE_URL: ${{ secrets.ACE_URL }}
+          ACE_API_KEY: ${{ secrets.ACE_API_KEY }}
 
   # ─── 2. Typecheck ──────────────────────────────────────────────────────────
   typecheck:
@@ -138,7 +173,7 @@ jobs:
   build:
     name: Build & Push Docker images
     runs-on: ubuntu-latest
-    needs: [lint, typecheck, test]
+    needs: [lint, typecheck, test, compliance]
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
